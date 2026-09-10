@@ -36,9 +36,11 @@ RSpec.describe V1::CarsController, type: :controller do
       it 'labels cars correctly based on user preferences' do
         preferred_car = create(:car, brand: preferred_brand, price: 35_000)
         non_preferred_car = create(:car, brand: non_preferred_brand, price: 35_000)
-        allow(Cars::RankScoreService).to receive(:fetch_rank_scores).and_return([{ 'car_id' => preferred_car.id, 'rank_score' => 0.9 },
-                                                                                 { 'car_id' => non_preferred_car.id,
-                                                                                   'rank_score' => 0.8 }])
+        scores = [
+          { 'car_id' => preferred_car.id, 'rank_score' => 0.9 },
+          { 'car_id' => non_preferred_car.id, 'rank_score' => 0.8 }
+        ]
+        allow(Cars::RankScoreService).to receive(:fetch_rank_scores).and_return(scores)
         get :index, params: params
         json_response = JSON.parse(response.body)
         preferred_car_response = json_response.find { |car| car['id'] == preferred_car.id }
