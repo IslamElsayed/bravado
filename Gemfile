@@ -34,6 +34,9 @@ group :development, :test do
   gem 'pry-rails', platforms: %i[mri mingw x64_mingw]
   gem 'rspec-rails'
   gem 'rubocop'
+  # Stubs the recommendation service, and fails the suite on any unstubbed
+  # outbound request so specs cannot depend on the network.
+  gem 'webmock'
 end
 
 group :development do
