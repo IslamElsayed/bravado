@@ -1,6 +1,7 @@
 AllCops:
-  TargetRubyVersion: 3.0
+  TargetRubyVersion: 3.4
   NewCops: enable
+  SuggestExtensions: false
   Exclude:
     - 'bin/**/*'
     - 'db/schema.rb'
@@ -25,3 +26,6 @@ Metrics/MethodLength:
 
 Layout/LineLength:
   Max: 120
+
+Metrics/ParameterLists:
+  CountKeywordArgs: false
