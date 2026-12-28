@@ -2,8 +2,8 @@
 
 FactoryBot.define do
   factory :car do
-    price { 35_000 }
+    brand
     model { 'A4' }
-    association :brand
+    price { 35_000 }
   end
 end

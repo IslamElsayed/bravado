@@ -1,26 +1,18 @@
 # frozen_string_literal: true
 
 require 'net/http'
-require 'json'
 
 module Cars
-  # Recommendations from the external ranking service.
-  #
-  # The service is documented as unreliable and as refreshing only once a day,
-  # so results are cached for a day and every failure degrades to "no scores"
-  # rather than propagating. Search must not depend on it being reachable.
+  # Client for the external recommendation service. It is unreliable and only
+  # refreshes once a day, so results are cached for a day and every failure
+  # degrades to "no scores" (cached briefly) instead of failing the search.
   class RankScoreService
     SUCCESS_TTL = 1.day
-    # Failures are cached only briefly, so one blip does not blank a user's
-    # scores until tomorrow.
     FAILURE_TTL = 5.minutes
 
     OPEN_TIMEOUT = 1
     READ_TIMEOUT = 2
 
-    # Without these a slow or black-holed endpoint holds a request thread until
-    # the OS gives up, which exhausts the pool and takes down search for
-    # everyone, including users whose scores are already cached.
     TRANSPORT_ERRORS = [
       SocketError, IOError, SystemCallError,
       Net::OpenTimeout, Net::ReadTimeout, Net::ProtocolError,
@@ -28,21 +20,20 @@ module Cars
     ].freeze
 
     class << self
+      # Returns { car_id => rank_score } for the user, possibly empty.
       def fetch_rank_scores(user_id)
-        cache_key = "rank_scores/#{user_id}"
-        cached = Rails.cache.read(cache_key)
-        return cached if cached
-
-        scores = load(user_id)
-        Rails.cache.write(cache_key, scores || [], expires_in: scores ? SUCCESS_TTL : FAILURE_TTL)
-        scores || []
+        Rails.cache.fetch("rank_scores/#{user_id}", expires_in: SUCCESS_TTL) do |_key, options|
+          load(user_id) || begin
+            options.expires_in = FAILURE_TTL
+            {}
+          end
+        end
       end
 
       private
 
-      # An array of scores, or nil when the service could not be consulted.
       def load(user_id)
-        url = base_url
+        url = ENV.fetch('RANK_SCORE_API_URL', nil)
         return log_failure('RANK_SCORE_API_URL is not configured') if url.blank?
 
         parse(request(url, user_id))
@@ -66,16 +57,22 @@ module Cars
         body = JSON.parse(response.body)
         return log_failure("expected an array, got #{body.class}") unless body.is_a?(Array)
 
-        body
+        to_scores(body)
       rescue JSON::ParserError => e
         log_failure("invalid JSON: #{e.message}")
       end
 
-      def base_url
-        ENV.fetch('RANK_SCORE_API_URL', nil)
+      # Entries without a usable car_id and rank_score are skipped.
+      def to_scores(entries)
+        entries.each_with_object({}) do |entry, scores|
+          next unless entry.is_a?(Hash)
+
+          car_id = Integer(entry['car_id'], exception: false)
+          rank_score = Float(entry['rank_score'], exception: false)
+          scores[car_id] = rank_score if car_id && rank_score
+        end
       end
 
-      # Always nil, so callers can treat it as "no scores available".
       def log_failure(reason)
         Rails.logger.error("Failed to fetch rank scores: #{reason}")
         nil

@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :user_preferred_brand do
-    association :user
-    association :brand
+    user
+    brand
   end
 end

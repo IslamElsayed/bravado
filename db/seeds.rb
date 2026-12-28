@@ -1,17 +1,16 @@
 # frozen_string_literal: true
 
-BRANDS_DATA = JSON.parse(File.read('db/brands.json'))
-CARS_DATA = JSON.parse(File.read('db/cars.json'))
+brands_data = JSON.parse(Rails.root.join('db/brands.json').read)
+cars_data = JSON.parse(Rails.root.join('db/cars.json').read)
 
-BRANDS = BRANDS_DATA.each.with_object({}) do |brand_item, memo|
-  brand_name = brand_item['name']
-  memo[brand_name] = Brand.create!(name: brand_name)
+brands = brands_data.to_h do |brand_item|
+  [brand_item['name'], Brand.create!(name: brand_item['name'])]
 end
 
-CARS_DATA.each do |car_item|
+cars_data.each do |car_item|
   Car.create!(
     model: car_item['model'],
-    brand: BRANDS[car_item['brand_name']],
+    brand: brands.fetch(car_item['brand_name']),
     price: car_item['price']
   )
 end
@@ -19,5 +18,5 @@ end
 User.create!(
   email: 'example@mail.com',
   preferred_price_range: 35_000...40_000,
-  preferred_brands: [BRANDS['Alfa Romeo'], BRANDS['Volkswagen']]
+  preferred_brands: [brands.fetch('Alfa Romeo'), brands.fetch('Volkswagen')]
 )

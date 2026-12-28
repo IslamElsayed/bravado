@@ -3,20 +3,16 @@
 class Car < ApplicationRecord
   belongs_to :brand
 
-  attr_accessor :rank_score, :label
+  # Not stored: Cars::SearchService selects both for the user it searches for.
+  attribute :rank_score, :float
+  attribute :label, :string
 
   validates :model, presence: true
   validates :price, presence: true, numericality: { greater_than: 0 }
 
-  # Define ransackable attributes
-  def self.ransackable_attributes(_auth_object = nil)
-    %w[brand_id id model price]
-  end
-
-  # Define ransackable associations if needed
-  def self.ransackable_associations(_auth_object = nil)
-    ['brand']
-  end
-
-  # Additional validations and associations can be added here
+  scope :with_brand_name_like, lambda { |query|
+    joins(:brand).where('brands.name ILIKE ?', "%#{sanitize_sql_like(query)}%")
+  }
+  scope :priced_from, ->(min) { where(price: min..) }
+  scope :priced_up_to, ->(max) { where(price: ..max) }
 end
